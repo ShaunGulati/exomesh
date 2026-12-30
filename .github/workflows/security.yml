@@ -43,6 +43,14 @@ jobs:
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy,rustfmt
           rustup override set "$RUST_TOOLCHAIN"
+      # After the toolchain, because the cache key includes the rustc version.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: spikes/iroh-ping
+          # Pull requests restore the cache but only main writes it.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          # Do not restore executables, including the tool that checks the binary.
+          cache-bin: false
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
