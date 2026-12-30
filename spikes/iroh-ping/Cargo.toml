@@ -3,6 +3,7 @@ name = "iroh-ping"
 version = "0.1.0"
 edition = "2024"
 publish = false
+license = "AGPL-3.0-only"
 description = "Phase 0 spike: iroh QUIC P2P latency, direct-vs-relay path tracking, and relay-only IP hiding"
 
 [dependencies]
