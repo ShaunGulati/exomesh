@@ -1,0 +1,56 @@
+# OS & editor files
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+.vscode/
+.idea/
+*.swp
+*~
+
+# Logs & temp files
+*.log
+*.tmp
+.cache/
+
+# Secrets & local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Rust / Cargo
+# Note: commit Cargo.lock for binary/app crates (spikes/iroh-ping, exomeshd, Tauri) for reproducible builds.
+target/
+**/*.rs.bk
+
+# Python / uv / MLX
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.uv-cache/
+
+# Frontend / Tauri (Phase 1+)
+node_modules/
+dist/
+
+# Model weights, checkpoints & downloaded metadata (re-fetchable / multi-GB)
+*.safetensors
+*.gguf
+*.ggml
+*.pt
+*.pth
+*.ckpt
+*.onnx
+scripts/deepseek_v41_config.json
+scripts/deepseek_v41_index.json
+scripts/deepseek_v41_files.json

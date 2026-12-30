@@ -1,0 +1,4 @@
+# Changes to these files can weaken the checks that judge them.
+/.github/ @ShaunGulati
+/spikes/iroh-ping/deny.toml @ShaunGulati
+/spikes/iroh-ping/supply-chain/ @ShaunGulati
