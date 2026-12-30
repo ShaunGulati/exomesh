@@ -30,3 +30,5 @@ commit or nightly pinned in the workflow.
 
 Enable secret scanning with push protection, and require the `build`, `dependencies` and
 `workflows` checks on `main`.
+A pull request runs its own version of the workflow and policy files, so passing checks alone
+do not show they were left intact. Also require review from code owners (`.github/CODEOWNERS`).

@@ -46,6 +46,12 @@ jobs:
       - run: cargo test --locked
       - name: Build with the dependency list embedded
         run: cargo auditable build --release --locked
+      # `cargo audit bin` guesses a partial list when the embedded one is missing,
+      # so require the real one first.
+      - name: Check the dependency list is embedded
+        run: |
+          cargo install --locked rust-audit-info@0.5.4
+          rust-audit-info target/release/iroh-ping > /dev/null
       - name: Audit the built binary
         run: cargo audit bin target/release/iroh-ping
 
@@ -67,11 +73,16 @@ jobs:
           rustup override set "$RUST_TOOLCHAIN"
       - run: cargo deny --locked check
       - run: cargo audit
+      # The daily run refreshes imports so withdrawn or violating audits surface.
+      - name: Refresh imported audits
+        if: github.event_name == 'schedule'
+        run: cargo vet regenerate imports
       - run: cargo vet --locked
 
   # Informational: neither tool is reliable enough to block a merge.
   reports:
-    runs-on: ubuntu-24.04
+    # Both tools analyze the host target, so run where we ship.
+    runs-on: macos-15
     timeout-minutes: 60
     continue-on-error: true
     permissions:
@@ -90,22 +101,23 @@ jobs:
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup override set "$RUST_TOOLCHAIN"
-          rustup toolchain install "$REACHSEC_NIGHTLY" --profile minimal --component rustc-dev,llvm-tools-preview
       - name: Count unsafe code (cargo-geiger)
         # Exits non-zero whenever a dependency emits warnings; only the table matters.
         continue-on-error: true
         run: cargo geiger --locked
       - name: Install reachsec at a pinned commit
+        id: reachsec
         if: ${{ !cancelled() }}
         working-directory: ${{ runner.temp }}
         run: |
+          rustup toolchain install "$REACHSEC_NIGHTLY" --profile minimal --component rustc-dev,llvm-tools-preview
           git clone https://github.com/xizheyin/reachsec
           git -C reachsec checkout --detach "$REACHSEC_REV"
           git -C reachsec submodule update --init --recursive
           cargo "+$RUST_TOOLCHAIN" install --locked --path reachsec --bin reachsec
           cargo "+$REACHSEC_NIGHTLY" install --locked --path reachsec/callgraph4rs
       - name: Check which advisories are reachable
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.reachsec.outcome == 'success' }}
         run: reachsec check
 
   workflows:
