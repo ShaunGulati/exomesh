@@ -139,6 +139,13 @@ def swapouts() -> int | None:
     return int(match.group(1)) if match else None
 
 
+def swapped_since(before: int | None) -> float | None:
+    after = swapouts()
+    if before is None or after is None:
+        return None
+    return round((after - before) * os.sysconf("SC_PAGE_SIZE") / 1e9, 3)
+
+
 def machine() -> dict:
     return {
         "chip": output_of("sysctl", "-n", "machdep.cpu.brand_string") or platform.processor(),
@@ -202,6 +209,8 @@ def measure(args: argparse.Namespace) -> dict:
         return {"prompts": results, "failures": failures}
 
     runs: dict[str, list[dict]] = {name: [] for name in PROMPTS}
+    # Counted from here so that swapping caused by loading the model is kept apart.
+    swapped_before = swapouts()
     # Alternate prompts so heat and background load affect both alike.
     for number in range(args.runs):
         for name, prompt in PROMPTS.items():
@@ -213,6 +222,7 @@ def measure(args: argparse.Namespace) -> dict:
             runs[name].append(run)
             print(f"  {name} {number + 1}/{args.runs}: first token {run['ttft_s']:.2f}s, "
                   f"{run['tok_s']:.1f} tok/s, {run['tokens']} tokens", flush=True)
+    swapped = swapped_since(swapped_before)
 
     for name, done in runs.items():
         if done:
@@ -223,7 +233,7 @@ def measure(args: argparse.Namespace) -> dict:
                 "tok_s": spread([r["tok_s"] for r in done]),
                 "runs": done,
             }
-    return {"prompts": results, "failures": failures}
+    return {"prompts": results, "failures": failures, "swapped_gb_while_timing": swapped}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -248,7 +258,6 @@ def main(argv: list[str] | None = None) -> int:
     stamp = time.strftime("%Y%m%d-%H%M%S")
 
     report = {"label": args.label, "when": stamp, "url": args.url, "command": command, "machine": machine()}
-    swapped_before = swapouts()
     server = start_server(command, args.url, args.out / f"{stamp}-{args.label}.log", args.startup_timeout) if command else None
     peak = None
     try:
@@ -261,9 +270,7 @@ def main(argv: list[str] | None = None) -> int:
         if server:
             stop(server)
 
-    swapped_after = swapouts()
     report["peak_memory_gb"] = round(peak / 1e9, 2) if peak else None
-    report["swapouts"] = None if swapped_before is None or swapped_after is None else swapped_after - swapped_before
     path = args.out / f"{stamp}-{args.label}.json"
     path.write_text(json.dumps(report, indent=2))
 
@@ -274,8 +281,9 @@ def main(argv: list[str] | None = None) -> int:
               f"{s['median']:.1f} tok/s ({s['min']:.1f} to {s['max']:.1f}), "
               f"first token {t['median']:.2f}s ({t['min']:.2f} to {t['max']:.2f})")
     print(f"  peak memory: {report['peak_memory_gb']} GB" if peak else "  peak memory: not measured")
-    if report["swapouts"]:
-        print(f"  WARNING: the Mac swapped to disk ({report['swapouts']} pages), so these numbers are slow")
+    if report.get("swapped_gb_while_timing"):
+        print(f"  WARNING: {report['swapped_gb_while_timing']} GB was swapped to disk during the timed runs, "
+              "which can slow them; check the range")
     for failure in report["failures"]:
         print(f"  FAILED {failure}")
     print(f"  saved {path}")
