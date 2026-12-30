@@ -5,7 +5,8 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    # Daily, so new advisories surface without a code change.
+    # Daily, so new advisories surface without a code change. Only `dependencies`
+    # runs then: nothing else can change while the code does not.
     - cron: "17 6 * * *"
   workflow_dispatch:
 
@@ -25,6 +26,7 @@ defaults:
 
 jobs:
   build:
+    if: github.event_name != 'schedule'
     # macOS is the only Phase 1 target.
     runs-on: macos-15
     timeout-minutes: 45
@@ -81,6 +83,7 @@ jobs:
 
   # Informational: neither tool is reliable enough to block a merge.
   reports:
+    if: github.event_name != 'schedule'
     # Both tools analyze the host target, so run where we ship.
     runs-on: macos-15
     timeout-minutes: 60
@@ -121,6 +124,7 @@ jobs:
         run: reachsec check
 
   workflows:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
