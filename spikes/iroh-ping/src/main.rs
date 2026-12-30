@@ -27,13 +27,14 @@ struct BenchSummary {
 async fn build_endpoint(relay_only: bool) -> Result<Endpoint> {
     let mut builder = Endpoint::builder(presets::N0).alpns(vec![ALPN.to_vec()]);
     if relay_only {
-        builder = builder
-            .relay_mode(RelayMode::Default)
-            .clear_ip_transports();
+        builder = builder.relay_mode(RelayMode::Default).clear_ip_transports();
     } else {
         builder = builder.relay_mode(RelayMode::Default);
     }
-    let ep = builder.bind().await.context("failed to bind iroh endpoint")?;
+    let ep = builder
+        .bind()
+        .await
+        .context("failed to bind iroh endpoint")?;
     Ok(ep)
 }
 
@@ -101,7 +102,11 @@ async fn handle_server_conn(conn: Connection) -> Result<()> {
     Ok(())
 }
 
-async fn run_echo_probe(conn: &Connection, payload_bytes: usize, samples: usize) -> Result<Vec<f64>> {
+async fn run_echo_probe(
+    conn: &Connection,
+    payload_bytes: usize,
+    samples: usize,
+) -> Result<Vec<f64>> {
     let payload = vec![0xA5u8; payload_bytes];
     let len_header = (payload_bytes as u32).to_le_bytes();
     let mut rtts_ms = Vec::with_capacity(samples);
@@ -273,17 +278,23 @@ async fn main() -> Result<()> {
             let srv_task = tokio::spawn({
                 let ep = srv_direct.clone();
                 async move {
-                    if let Some(incoming) = ep.accept().await {
-                        if let Ok(conn) = incoming.await {
-                            let _ = handle_server_conn(conn).await;
-                        }
+                    if let Some(incoming) = ep.accept().await
+                        && let Ok(conn) = incoming.await
+                    {
+                        let _ = handle_server_conn(conn).await;
                     }
                 }
             });
             let payloads = [64, 14_336, 40_960, 1_048_576];
-            let direct_res =
-                run_bench_against(&cli_direct, srv_addr, "standard-direct", srv_ips, 15, &payloads)
-                    .await?;
+            let direct_res = run_bench_against(
+                &cli_direct,
+                srv_addr,
+                "standard-direct",
+                srv_ips,
+                15,
+                &payloads,
+            )
+            .await?;
             cli_direct.close().await;
             srv_direct.close().await;
             let _ = srv_task.await;

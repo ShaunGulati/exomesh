@@ -1,0 +1,124 @@
+name: security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Daily, so new advisories surface without a code change.
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_TOOLCHAIN: "1.98.0"
+
+defaults:
+  run:
+    working-directory: spikes/iroh-ping
+
+jobs:
+  build:
+    # macOS is the only Phase 1 target.
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
+        with:
+          tool: cargo-audit@0.23.0,cargo-auditable@0.7.8
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy,rustfmt
+          rustup override set "$RUST_TOOLCHAIN"
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - name: Build with the dependency list embedded
+        run: cargo auditable build --release --locked
+      - name: Audit the built binary
+        run: cargo audit bin target/release/iroh-ping
+
+  dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
+        with:
+          tool: cargo-audit@0.23.0,cargo-deny@0.22.3,cargo-vet@0.10.5
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup override set "$RUST_TOOLCHAIN"
+      - run: cargo deny --locked check
+      - run: cargo audit
+      - run: cargo vet --locked
+
+  # Informational: neither tool is reliable enough to block a merge.
+  reports:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    continue-on-error: true
+    permissions:
+      contents: read
+    env:
+      REACHSEC_REV: fa1bc7c42bb427d3de916a003d4433eebc88f452
+      REACHSEC_NIGHTLY: nightly-2025-08-09
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
+        with:
+          tool: cargo-geiger@0.14.0
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup override set "$RUST_TOOLCHAIN"
+          rustup toolchain install "$REACHSEC_NIGHTLY" --profile minimal --component rustc-dev,llvm-tools-preview
+      - name: Count unsafe code (cargo-geiger)
+        # Exits non-zero whenever a dependency emits warnings; only the table matters.
+        continue-on-error: true
+        run: cargo geiger --locked
+      - name: Install reachsec at a pinned commit
+        if: ${{ !cancelled() }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          git clone https://github.com/xizheyin/reachsec
+          git -C reachsec checkout --detach "$REACHSEC_REV"
+          git -C reachsec submodule update --init --recursive
+          cargo "+$RUST_TOOLCHAIN" install --locked --path reachsec --bin reachsec
+          cargo "+$REACHSEC_NIGHTLY" install --locked --path reachsec/callgraph4rs
+      - name: Check which advisories are reachable
+        if: ${{ !cancelled() }}
+        run: reachsec check
+
+  workflows:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
+        with:
+          tool: zizmor@1.34.0
+      - run: zizmor --offline .github
+        working-directory: .

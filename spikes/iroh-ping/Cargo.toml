@@ -2,6 +2,7 @@
 name = "iroh-ping"
 version = "0.1.0"
 edition = "2024"
+publish = false
 description = "Phase 0 spike: iroh QUIC P2P latency, direct-vs-relay path tracking, and relay-only IP hiding"
 
 [dependencies]
@@ -11,3 +12,6 @@ tokio = { version = "1.45", features = ["full"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 n0-future = "0.3"
+
+[lints.rust]
+unsafe_code = "forbid"
