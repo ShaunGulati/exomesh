@@ -10,6 +10,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -95,6 +96,20 @@ class ClientTests(unittest.TestCase):
                 FakeServer.mode = mode
                 with self.assertRaises(bench.RunError):
                     self.chat()
+
+    def measure_with_swap_counter(self, counter):
+        with tempfile.TemporaryDirectory() as out, contextlib.redirect_stdout(io.StringIO()) as printed, \
+                mock.patch.object(bench, "swapouts", counter):
+            bench.main(["--url", self.url, "--runs", "1", "--max-tokens", "11", "--out", out])
+        return printed.getvalue()
+
+    def test_swapping_before_the_timed_runs_does_not_cast_doubt_on_them(self):
+        printed = self.measure_with_swap_counter(lambda: 1000 if FakeServer.seen else 0)
+        self.assertNotIn("WARNING", printed)
+
+    def test_swapping_during_the_timed_runs_is_flagged(self):
+        printed = self.measure_with_swap_counter(lambda: 1000 * len(FakeServer.seen))
+        self.assertIn("WARNING", printed)
 
     def test_refuses_to_start_over_a_server_that_is_already_running(self):
         with self.assertRaises(SystemExit):
