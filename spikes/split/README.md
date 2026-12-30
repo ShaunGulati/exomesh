@@ -26,7 +26,7 @@ Press Ctrl-C in the VM when you are done.
 If the VM's engine fails to start, run it on the VM's processor only:
 
 ```bash
-curl -s 192.168.64.1:8642/worker.sh | sh -s -- -d CPU
+curl -sS 192.168.64.1:8642/worker.sh | sh -s -- -d CPU
 ```
 
 ## Security

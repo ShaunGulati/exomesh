@@ -97,7 +97,7 @@ def start_worker() -> str:
         raise SystemExit(f"Cannot listen on {HOST}:{SERVE_PORT} ({error}). Is the VM running on Shared Network?")
     threading.Thread(target=server.serve_forever, daemon=True).start()
     print("\nIn the VM, open Terminal, type this line and leave that window open:\n\n"
-          f"    curl -s {HOST}:{SERVE_PORT}/worker.sh | sh\n", flush=True)
+          f"    curl -sS {HOST}:{SERVE_PORT}/worker.sh | sh\n", flush=True)
     try:
         return wait_for_worker()
     finally:
