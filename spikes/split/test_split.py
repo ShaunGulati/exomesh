@@ -1,9 +1,14 @@
 import contextlib
+import functools
 import io
 import os
+import socket
 import subprocess
 import tempfile
+import threading
+import time
 import unittest
+import urllib.request
 from pathlib import Path
 from unittest import mock
 
@@ -27,6 +32,36 @@ class SplitTests(unittest.TestCase):
                "? (192.168.64.255) at ff on bridge100\n? (10.0.0.9) at cc on en0\n")
         with mock.patch.object(split.subprocess, "run", return_value=mock.Mock(stdout=arp)):
             self.assertEqual(split.vm_addresses(), ["192.168.64.5"])
+
+    def test_finds_the_vm_when_macos_hides_its_neighbours(self):
+        def download(url):
+            for _ in range(100):
+                try:
+                    return urllib.request.urlopen(url, timeout=1).close()
+                except OSError:
+                    time.sleep(0.05)
+
+        with tempfile.TemporaryDirectory() as folder, \
+                socket.create_server(("127.0.0.1", 0)) as vm_engine, \
+                socket.create_server(("127.0.0.1", 0)) as spare:
+            Path(folder, "share").mkdir()
+            port = spare.getsockname()[1]
+            spare.close()
+            # What Python gets from "arp -an" without macOS's Local Network permission.
+            hidden = mock.patch.object(split.subprocess, "run", return_value=mock.Mock(stdout=""))
+            with hidden, mock.patch.multiple(
+                    split, HOST="127.0.0.1", SERVE_PORT=port, FILES=Path(folder),
+                    WORKER_PORT=vm_engine.getsockname()[1],
+                    wait_for_worker=functools.partial(split.wait_for_worker, seconds=3)), \
+                    contextlib.redirect_stdout(io.StringIO()) as printed, \
+                    contextlib.redirect_stderr(io.StringIO()):
+                vm = threading.Thread(target=download, args=[f"http://127.0.0.1:{port}/worker.sh"])
+                vm.start()
+                self.assertEqual(split.start_worker(), "127.0.0.1")
+                vm.join()
+                # Run again while the VM is still lending itself: no need to retype the line.
+                self.assertEqual(split.start_worker(), "127.0.0.1")
+        self.assertEqual(printed.getvalue().count("type this line"), 1)
 
     def test_says_why_it_cannot_reach_the_vm(self):
         refused = OSError(65, "No route to host")
