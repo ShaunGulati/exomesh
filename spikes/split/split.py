@@ -26,6 +26,8 @@ NETWORK = "192.168.64."
 HOST = NETWORK + "1"
 SERVE_PORT = 8642
 WORKER_PORT = 50052
+BLOCKED_HINT = ("macOS may be blocking this terminal. Check System Settings > Privacy & Security > "
+                "Local Network.")
 FILES = HERE / "files"
 RESULTS = HERE.parent / "bench" / "results"
 ENGINE = (
@@ -57,12 +59,13 @@ def fetch(name: str, url: str, sha256: str, folder: Path) -> Path:
     return path
 
 
-def listening(address: str, port: int) -> bool:
+def reach(address: str, port: int) -> str | None:
+    """None if something is listening there, otherwise why the connection failed."""
     try:
         socket.create_connection((address, port), timeout=1).close()
-        return True
-    except OSError:
-        return False
+        return None
+    except OSError as error:
+        return error.strerror or str(error)
 
 
 def vm_addresses() -> list[str]:
@@ -71,22 +74,38 @@ def vm_addresses() -> list[str]:
     return [address for address in found if address not in (HOST, NETWORK + "255")]
 
 
-def running_worker() -> str | None:
-    return next((a for a in vm_addresses() if listening(a, WORKER_PORT)), None)
+def find_worker() -> tuple[str | None, str]:
+    """The address of a VM that is lending itself, or else why none could be reached."""
+    problems = []
+    for address in vm_addresses():
+        problem = reach(address, WORKER_PORT)
+        if problem is None:
+            return address, ""
+        problems.append(f"{address}: {problem}")
+    return None, "; ".join(problems) or "no VM seen on the Shared Network"
 
 
 def wait_for_worker(seconds: float = 900) -> str:
     deadline = time.monotonic() + seconds
+    said = None
     while time.monotonic() < deadline:
-        if address := running_worker():
+        address, problem = find_worker()
+        if address:
             return address
+        if problem != said:
+            said = problem
+            # "Connection refused" is normal until the line has been typed into the VM.
+            print(f"  waiting for the VM ({problem})", flush=True)
+            if "No route to host" in problem:
+                print("  " + BLOCKED_HINT, flush=True)
         time.sleep(2)
-    raise SystemExit("The VM never started helping. Check the messages in its Terminal window.")
+    hint = " " + BLOCKED_HINT if "No route to host" in (said or "") else ""
+    raise SystemExit(f"Could not reach the VM's engine ({said}).{hint}")
 
 
 def start_worker() -> str:
     """Hand the VM the engine and the worker script, then wait until it is listening."""
-    if address := running_worker():
+    if address := find_worker()[0]:
         return address
     share = FILES / "share"
     shutil.copy(HERE / "worker.sh", share)
