@@ -19,7 +19,8 @@ The first run downloads llama.cpp (18 MB) and the model (2.7 GB) and checks both
 pinned checksums. The VM downloads nothing from the internet.
 
 The script times the model on the Mac alone, then split with the VM, and prints how much of
-the model each side held. It fails if the VM held none. Results go to `spikes/bench/results`.
+the model each side held. It fails if the VM held 5% or less. Results go to
+`spikes/bench/results`. [What we found so far](../../docs/split-test-results.md).
 
 Press Ctrl-C in the VM when you are done.
 
