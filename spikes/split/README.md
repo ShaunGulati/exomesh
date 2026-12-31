@@ -23,8 +23,8 @@ the model each side held. It fails if the VM held none. Results go to `spikes/be
 
 Press Ctrl-C in the VM when you are done.
 
-While the script waits, it prints why it cannot reach the VM. `Connection refused` is normal
-until the VM line is running. For `No route to host`, check System Settings > Privacy &
+The script learns the VM's address when the VM downloads from it. While it waits, it prints
+why it cannot reach the VM. For `No route to host`, check System Settings > Privacy &
 Security > Local Network for your terminal app.
 
 If the VM's engine fails to start, run it on the VM's processor only:

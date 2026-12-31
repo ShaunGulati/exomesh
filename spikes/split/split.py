@@ -68,33 +68,28 @@ def reach(address: str, port: int) -> str | None:
         return error.strerror or str(error)
 
 
-def vm_addresses() -> list[str]:
-    seen = subprocess.run(["arp", "-an"], capture_output=True, text=True).stdout
-    found = re.findall(r"\((" + re.escape(NETWORK) + r"\d+)\)", seen)
-    return [address for address in found if address not in (HOST, NETWORK + "255")]
-
-
-def find_worker() -> tuple[str | None, str]:
+def find_worker(addresses: set[str]) -> tuple[str | None, str]:
     """The address of a VM that is lending itself, or else why none could be reached."""
     problems = []
-    for address in vm_addresses():
+    for address in sorted(addresses):
         problem = reach(address, WORKER_PORT)
         if problem is None:
             return address, ""
         problems.append(f"{address}: {problem}")
-    return None, "; ".join(problems) or "no VM seen on the Shared Network"
+    return None, "; ".join(problems) or "no VM has asked for the files yet"
 
 
-def wait_for_worker(seconds: float = 900) -> str:
+def wait_for_worker(addresses: set[str], seconds: float = 900) -> str:
+    """Try these addresses, which may grow while waiting, until one has the engine listening."""
     deadline = time.monotonic() + seconds
     said = None
     while time.monotonic() < deadline:
-        address, problem = find_worker()
+        address, problem = find_worker(addresses)
         if address:
             return address
         if problem != said:
             said = problem
-            # "Connection refused" is normal until the line has been typed into the VM.
+            # "Connection refused" is normal while the VM is still starting the engine.
             print(f"  waiting for the VM ({problem})", flush=True)
             if "No route to host" in problem:
                 print("  " + BLOCKED_HINT, flush=True)
@@ -105,11 +100,21 @@ def wait_for_worker(seconds: float = 900) -> str:
 
 def start_worker() -> str:
     """Hand the VM the engine and the worker script, then wait until it is listening."""
-    if address := find_worker()[0]:
+    # macOS can hide its list of neighbours from Python, so the VM's address is learned from
+    # its downloads, and remembered for a VM that is still lending itself on the next run.
+    remembered = FILES / "vm-address"
+    seen = {remembered.read_text()} if remembered.exists() else set()
+    if address := find_worker(seen)[0]:
         return address
+
+    class Handler(http.server.SimpleHTTPRequestHandler):
+        def do_GET(self):
+            seen.add(self.client_address[0])
+            super().do_GET()
+
     share = FILES / "share"
     shutil.copy(HERE / "worker.sh", share)
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(share))
+    handler = functools.partial(Handler, directory=str(share))
     try:
         server = http.server.ThreadingHTTPServer((HOST, SERVE_PORT), handler)
     except OSError as error:
@@ -118,10 +123,12 @@ def start_worker() -> str:
     print("\nIn the VM, open Terminal, type this line and leave that window open:\n\n"
           f"    curl -sS {HOST}:{SERVE_PORT}/worker.sh | sh\n", flush=True)
     try:
-        return wait_for_worker()
+        address = wait_for_worker(seen)
     finally:
         server.shutdown()
         server.server_close()
+    remembered.write_text(address)
+    return address
 
 
 def held(log: str) -> dict[str, float]:
