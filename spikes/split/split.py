@@ -139,10 +139,28 @@ def held(log: str) -> dict[str, float]:
     return parts
 
 
-def measure(label: str, engine: Path, model: Path, extra: list[str]) -> tuple[int, str]:
+def server_command(engine: Path, model: Path, extra: list[str]) -> list[str]:
     # -c keeps the context small enough for both machines; -lv 4 logs who holds the model.
-    command = [str(engine / "llama-server"), "-m", str(model), "--host", "127.0.0.1", "--port", "8080",
-               "-c", "8192", "-lv", "4", *extra]
+    return [str(engine / "llama-server"), "-m", str(model), "--host", "127.0.0.1", "--port", "8080",
+            "-c", "8192", "-lv", "4", *extra]
+
+
+def vm_holds_a_share(log: str) -> bool:
+    """Print who holds the model, and say so if the VM got next to none of it."""
+    parts = held(log)
+    print("\nWho held the model during the split:")
+    for device, size in parts.items():
+        print(f"  {device}: {size:.0f} MiB")
+    on_vm = sum(size for device, size in parts.items() if device.startswith("RPC"))
+    # A VM that cannot take the weights still logs a buffer a fraction of a MiB in size.
+    if on_vm <= 0.05 * sum(parts.values()):
+        print("  FAILED the VM held almost none of the model, so nothing was split")
+        return False
+    return True
+
+
+def measure(label: str, engine: Path, model: Path, extra: list[str]) -> tuple[int, str]:
+    command = server_command(engine, model, extra)
     code = bench.main(["--label", label, "--runs", "3", "--out", str(RESULTS), "--", *command])
     log = max(RESULTS.glob(f"*-{label}.log"))
     return code, log.read_text(errors="replace")
@@ -165,14 +183,7 @@ def main() -> int:
     print("\nSplit with the VM:", flush=True)
     split, log = measure("VM-test-split", engine, model, ["--rpc", f"{worker}:{WORKER_PORT}"])
 
-    parts = held(log)
-    print("\nWho held the model during the split:")
-    for device, size in parts.items():
-        print(f"  {device}: {size:.0f} MiB")
-    on_vm = sum(size for device, size in parts.items() if device.startswith("RPC"))
-    # A VM that cannot take the weights still logs a buffer a fraction of a MiB in size.
-    if on_vm <= 0.05 * sum(parts.values()):
-        print("  FAILED the VM held almost none of the model, so nothing was split")
+    if not vm_holds_a_share(log):
         return 1
     return alone or split
 

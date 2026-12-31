@@ -31,6 +31,16 @@ The VM runs the engine on its processor. UTM's virtual GPU cannot do matrix math
 llama.cpp would leave that share of the model on the Mac. Splitting across GPUs can only be
 tested on real Macs.
 
+## Losing the VM mid-reply
+
+```bash
+spikes/bench/.venv/bin/python spikes/split/drill.py
+```
+
+Stop the VM with UTM's stop button when the script says to, and leave the Mac alone. It says
+whether the reply froze, failed or took the program down, waiting up to three minutes. Boot the
+VM and type the line into it again before the next test.
+
 ## Security
 
 llama.cpp's link between machines has no password and no encryption. Both scripts listen only
