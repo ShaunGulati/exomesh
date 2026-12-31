@@ -1,3 +1,5 @@
+import contextlib
+import io
 import os
 import subprocess
 import tempfile
@@ -25,6 +27,18 @@ class SplitTests(unittest.TestCase):
                "? (192.168.64.255) at ff on bridge100\n? (10.0.0.9) at cc on en0\n")
         with mock.patch.object(split.subprocess, "run", return_value=mock.Mock(stdout=arp)):
             self.assertEqual(split.vm_addresses(), ["192.168.64.5"])
+
+    def test_says_why_it_cannot_reach_the_vm(self):
+        refused = OSError(65, "No route to host")
+        with mock.patch.object(split, "vm_addresses", return_value=["192.168.64.5"]), \
+                mock.patch.object(split.socket, "create_connection", side_effect=refused), \
+                mock.patch.object(split.time, "sleep"), \
+                contextlib.redirect_stdout(io.StringIO()) as printed, \
+                self.assertRaises(SystemExit) as stopped:
+            split.wait_for_worker(seconds=0.05)
+        self.assertIn("192.168.64.5: No route to host", str(stopped.exception))
+        self.assertIn("Local Network", str(stopped.exception))
+        self.assertEqual(printed.getvalue().count("No route to host"), 1)
 
     def test_a_wrong_download_is_refused(self):
         with tempfile.TemporaryDirectory() as folder:
