@@ -199,7 +199,7 @@ def run_split(
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="mlx-community/Qwen2.5-1.5B-Instruct-4bit")
-    parser.add_argument("--split-ratio", type=float, default=0.75, help="Fraction of layers on Stage 0 (M3 Pro ~0.75 vs M1 Air 8GB ~0.25)")
+    parser.add_argument("--split-ratio", type=float, default=0.75, help="Fraction of layers on Stage 0 (give the larger machine more)")
     parser.add_argument("--max-tokens", type=int, default=24)
     args = parser.parse_args()
 

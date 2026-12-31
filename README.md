@@ -6,4 +6,4 @@ Created in [T3 Code](https://t3.codes).
 
 ## License
 
-[AGPL-3.0-only](LICENSE). Copyright (C) 2026 Shaun Gulati.
+[AGPL-3.0-only](LICENSE). Copyright (C) 2026 the ExoMesh authors.

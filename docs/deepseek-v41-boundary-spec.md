@@ -58,5 +58,5 @@ Because **`hc_mult = 4`** and **`hidden_size = 5120`**:
   - **Node 1:** Decoder `layers.21–39` + `head` (+ optional `mtp.0–2`) — receives the 4-stream residual state + encoder-projected global KV/candidate references across **one** clean boundary!
 - **Example 4-node backbone split** (when total RAM per node is smaller): place cuts between independent layers, e.g. `[0–9]`, `[10–19]`, `[20–29]`, `[30–39]`, **explicitly accounting for** the `00047`/`00048` Engram shards on Node 0 and Node 1 (and KV/index state propagation across Node 0→1→2→3).
 
-## 5. Implication for Phase 0/1 (MacBook Pro M3 Pro 18 GB + M1 Air 8 GB)
-- Even a **single** shard of DeepSeek V4.1 Flash FP8/FP4 (`7.42 GB`) nearly maxes out an M1 Air 8 GB (usable ~3–4 GB) — confirming our Phase 1 plan to run **1.5B–3B / 7B–8B / 14B Q4** models on the founder's laptops first while locking this exact `BoundarySchema` contract into the protocol design from Day 1.
+## 5. Implication for Phase 0/1 (small Apple Silicon laptops)
+- Even a **single** shard of DeepSeek V4.1 Flash FP8/FP4 (`7.42 GB`) is far too large for a small laptop — confirming our Phase 1 plan to run **1.5B–3B / 7B–8B / 14B Q4** models on small machines first while locking this exact `BoundarySchema` contract into the protocol design from Day 1.
