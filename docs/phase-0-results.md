@@ -1,7 +1,7 @@
 # Phase 0 Spike Results (2026-12-29)
 
 **Branch:** `phase-0-spike`  
-**Test Machine:** Apple Silicon (12 cores: 6P + 6E, 18 GB unified memory — M3 Pro class), macOS, 181 GiB free disk.  
+**Test Machine:** an Apple Silicon Mac.  
 **Toolchain:** `rustc 1.98.0`, `cargo 1.98.0`, `uv 0.14.0`, `iroh 1.7.0`, `mlx 0.33.0`, `mlx-lm 0.32.2`, `mlx-metal 0.33.0`.
 
 ## Summary Verdict: **GO for Phase 1**
@@ -29,7 +29,7 @@ Command: `cargo run --offline --manifest-path spikes/iroh-ping/Cargo.toml -- sel
 - *Note:* Release build (`--release`) will raise raw throughput further; loopback excludes real Wi-Fi/WAN latency.
 
 ### 2. `mlx-split` (`mlx-community/Qwen2.5-1.5B-Instruct-4bit`, 28L, `d=1536` — exit 0)
-Split ratio `0.75`: **Stage 0 = layers `0..20` (21L, M3 Pro)**, **Stage 1 = layers `21..27` (7L, M1 Air 8 GB)**.  
+Split ratio `0.75`: **Stage 0 = layers `0..20` (21L, larger machine's share)**, **Stage 1 = layers `21..27` (7L, smaller machine's share)**.  
 Reference (full model, cold JIT on first call): `peak_metal_mem_mb = 950.0 MB`, `ttft = 1320.48 ms`, `decode = 85.20 tok/s`.
 
 | Boundary Mode | One-Way Hop Delay | TTFT | Decode tok/s | Prefill Bytes (20 tok) | Decode Bytes/tok | Max Abs Logit Diff | Cosine Sim | KL Div | Token Match |
@@ -44,8 +44,8 @@ Reference (full model, cold JIT on first call): `peak_metal_mem_mb = 950.0 MB`, 
 
 ---
 
-## How to Run Live Between M3 Pro & M1 MacBook Air (8 GB)
-1. **On the M1 Air** (or M3 Pro):
+## How to Run Live Between Two Macs
+1. **On the first Mac:**
    ```bash
    cargo run --release --manifest-path spikes/iroh-ping/Cargo.toml -- server
    # Or test strict relay-only privacy mode:
@@ -66,6 +66,6 @@ Reference (full model, cold JIT on first call): `peak_metal_mem_mb = 950.0 MB`, 
 ---
 
 ## Open Items Before Phase 1
-- **Not yet tested on real M1 hardware:** Verify M1 Air 8 GB peak memory headroom (target ≤ 3–4 GB usable) and FP16 numerical parity between M1 and M3 Pro silicon (plus thermal throttling under sustained prefill on the fanless Air).
+- **Not yet tested on a second, smaller Mac:** Verify its peak memory headroom and FP16 numerical parity across chip generations (plus thermal throttling under sustained prefill on a fanless machine).
 - **Not yet tested across real NAT/CGNAT:** Run the live `iroh-ping` server/client commands above across two different networks (e.g., home Wi-Fi vs phone hotspot) to measure real direct-upgrade vs relay latency.
-- **Note on `exomeshd` Phase 1 design:** Keep the MLX worker strictly in **FP16/Q4 canonical mode** for M1↔M5 compatibility, keep `iroh` binary protocol frame caps enforced before allocation, and model `BoundarySchema` explicitly per architecture so Phase 3 DeepSeek V4.1 Flash drops in cleanly.
+- **Note on `exomeshd` Phase 1 design:** Keep the MLX worker strictly in **FP16/Q4 canonical mode** for compatibility across chip generations, keep `iroh` binary protocol frame caps enforced before allocation, and model `BoundarySchema` explicitly per architecture so Phase 3 DeepSeek V4.1 Flash drops in cleanly.
