@@ -133,7 +133,10 @@ def start_worker() -> str:
 
 def held(log: str) -> dict[str, float]:
     """Which device holds how many MiB of the model, from llama-server's log."""
-    return {device: float(size) for device, size in re.findall(r"(\S+) model buffer size\s*=\s*([\d.]+) MiB", log)}
+    parts: dict[str, float] = {}
+    for device, size in re.findall(r"(\S+) model buffer size\s*=\s*([\d.]+) MiB", log):
+        parts[device] = parts.get(device, 0) + float(size)
+    return parts
 
 
 def measure(label: str, engine: Path, model: Path, extra: list[str]) -> tuple[int, str]:
@@ -166,8 +169,10 @@ def main() -> int:
     print("\nWho held the model during the split:")
     for device, size in parts.items():
         print(f"  {device}: {size:.0f} MiB")
-    if not any(device.startswith("RPC") and size > 0 for device, size in parts.items()):
-        print("  FAILED the VM held none of the model, so nothing was split")
+    on_vm = sum(size for device, size in parts.items() if device.startswith("RPC"))
+    # A VM that cannot take the weights still logs a buffer a fraction of a MiB in size.
+    if on_vm <= 0.05 * sum(parts.values()):
+        print("  FAILED the VM held almost none of the model, so nothing was split")
         return 1
     return alone or split
 

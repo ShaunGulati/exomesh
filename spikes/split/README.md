@@ -27,11 +27,9 @@ The script learns the VM's address when the VM downloads from it. While it waits
 why it cannot reach the VM. For `No route to host`, check System Settings > Privacy &
 Security > Local Network for your terminal app.
 
-If the VM's engine fails to start, run it on the VM's processor only:
-
-```bash
-curl -sS 192.168.64.1:8642/worker.sh | sh -s -- -d CPU
-```
+The VM runs the engine on its processor. UTM's virtual GPU cannot do matrix maths, so
+llama.cpp would leave that share of the model on the Mac. Splitting across GPUs can only be
+tested on real Macs.
 
 ## Security
 

@@ -15,4 +15,5 @@ curl -sS --fail -o "$folder/llama.tar.gz" http://192.168.64.1:8642/llama.tar.gz
 tar xzf "$folder/llama.tar.gz" -C "$folder" --strip-components 1
 
 echo "Lending this VM ($address) to the Mac. Leave this window open. Ctrl-C stops it."
-exec "$folder/ggml-rpc-server" -H "$address" -p 50052 "$@"
+# UTM's virtual GPU cannot do matrix maths, so llama.cpp would leave the weights on the Mac.
+exec "$folder/ggml-rpc-server" -H "$address" -p 50052 -d CPU "$@"
