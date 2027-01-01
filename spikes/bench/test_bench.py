@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import socket
+import socketserver
 import subprocess
 import sys
 import tempfile
@@ -56,6 +57,13 @@ class FakeServer(BaseHTTPRequestHandler):
         self.wfile.flush()
 
 
+class LocalServer(ThreadingHTTPServer):
+    # HTTPServer looks up its own host name as it binds, which takes 35s on GitHub's macOS runners.
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -65,7 +73,7 @@ def free_port() -> int:
 class ClientTests(unittest.TestCase):
     def setUp(self):
         FakeServer.mode, FakeServer.seen = "ok", []
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), FakeServer)
+        self.server = LocalServer(("127.0.0.1", 0), FakeServer)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.url = f"http://127.0.0.1:{self.server.server_port}"
 
@@ -134,7 +142,7 @@ class EndToEndTests(unittest.TestCase):
         port = free_port()
         code = (
             f"import sys; sys.path.insert(0, {str(Path(__file__).parent)!r}); import test_bench as t; "
-            f"t.FakeServer.mode = {mode!r}; t.ThreadingHTTPServer(('127.0.0.1', {port}), t.FakeServer).serve_forever()"
+            f"t.FakeServer.mode = {mode!r}; t.LocalServer(('127.0.0.1', {port}), t.FakeServer).serve_forever()"
         )
         with tempfile.TemporaryDirectory() as out, contextlib.redirect_stdout(io.StringIO()):
             status = bench.main(["--url", f"http://127.0.0.1:{port}", "--runs", "2", "--out", out,
