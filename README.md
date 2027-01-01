@@ -6,7 +6,7 @@ Created in [T3 Code](https://t3.codes).
 
 ## Tests
 
-Run from the repository root, with Python 3.12 or later. The macOS system `python3` (3.9) is too old.
+Run from the repository root, with Python 3.11 or later. The macOS system `python3` (3.9) is too old.
 
 ```sh
 python3 -m unittest discover -s spikes/bench
